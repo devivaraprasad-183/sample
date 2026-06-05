@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Smart Home Control</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #0a0e1a;
+      --card: #111827;
+      --border: #1e2d45;
+      --on-color: #f59e0b;
+      --on-glow: rgba(245,158,11,0.4);
+      --off-color: #374151;
+      --text: #e2e8f0;
+      --muted: #6b7280;
+      --accent: #3b82f6;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      font-family: 'Rajdhani', sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(59,130,246,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(59,130,246,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 30px 20px 40px;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+    .header-icon {
+      font-size: 42px;
+      margin-bottom: 10px;
+      filter: drop-shadow(0 0 16px var(--on-color));
+    }
+    .header h1 {
+      font-family: 'Orbitron', monospace;
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #fff;
+    }
+    .header p {
+      font-size: 13px;
+      color: var(--muted);
+      letter-spacing: 1px;
+      margin-top: 4px;
+    }
+
+    /* Status Bar */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 20px;
+      margin-bottom: 28px;
+      font-size: 13px;
+      letter-spacing: 1px;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef4444;
+      transition: background 0.4s;
+    }
+    .status-dot.connected {
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+      animation: pulse-dot 2s infinite;
+    }
+    @keyframes pulse-dot {
+      0%,100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    #status-text { color: var(--muted); }
+
+    /* All ON/OFF buttons */
+    .master-controls {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .master-btn {
+      flex: 1;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-family: 'Orbitron', monospace;
+      font-size: 11px;
+      letter-spacing: 2px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .master-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      box-shadow: 0 0 12px rgba(59,130,246,0.2);
+    }
+    .master-btn.all-on:hover {
+      border-color: var(--on-color);
+      color: var(--on-color);
+      box-shadow: 0 0 12px var(--on-glow);
+    }
+
+    /* Bulb Cards Grid */
+    .bulbs-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .bulb-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      user-select: none;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bulb-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 16px;
+      opacity: 0;
+      background: radial-gradient(ellipse at center, var(--on-glow), transparent 70%);
+      transition: opacity 0.3s;
+      pointer-events: none;
+    }
+
+    .bulb-card.on {
+      border-color: var(--on-color);
+      box-shadow: 0 0 24px var(--on-glow), inset 0 0 20px rgba(245,158,11,0.05);
+    }
+    .bulb-card.on::after { opacity: 1; }
+
+    .bulb-card:active { transform: scale(0.96); }
+
+    .bulb-icon {
+      font-size: 44px;
+      display: block;
+      margin-bottom: 10px;
+      transition: filter 0.3s, transform 0.3s;
+      filter: grayscale(1) brightness(0.4);
+    }
+    .bulb-card.on .bulb-icon {
+      filter: grayscale(0) brightness(1.2);
+      transform: scale(1.1);
+      filter: drop-shadow(0 0 12px var(--on-color));
+    }
+
+    .bulb-name {
+      font-family: 'Orbitron', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      transition: color 0.3s;
+    }
+    .bulb-card.on .bulb-name { color: var(--on-color); }
+
+    .bulb-location {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 300;
+    }
+
+    .bulb-toggle {
+      margin-top: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      transition: all 0.3s;
+      background: var(--off-color);
+      color: var(--muted);
+      border: none;
+    }
+    .bulb-card.on .bulb-toggle {
+      background: var(--on-color);
+      color: #000;
+    }
+
+    /* Loading spinner */
+    .spinner {
+      display: none;
+      width: 14px; height: 14px;
+      border: 2px solid transparent;
+      border-top-color: currentColor;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .bulb-card.loading .spinner { display: inline-block; }
+    .bulb-card.loading .toggle-text { display: none; }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      margin-top: 32px;
+      font-size: 11px;
+      color: #2d3748;
+      letter-spacing: 1px;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #1f2937;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 24px;
+      border-radius: 8px;
+      font-size: 13px;
+      letter-spacing: 0.5px;
+      transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+      z-index: 100;
+      white-space: nowrap;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div class="header-icon">🏠</div>
+    <h1>Smart Home</h1>
+    <p>HOME AUTOMATION CONTROL</p>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-dot" id="status-dot"></div>
+    <span id="status-text">Connecting to Firebase...</span>
+  </div>
+
+  <div class="master-controls">
+    <button class="master-btn all-on" onclick="setAll(true)">⚡ ALL ON</button>
+    <button class="master-btn" onclick="setAll(false)">⬛ ALL OFF</button>
+  </div>
+
+  <div class="bulbs-grid" id="bulbs-grid">
+    <!-- Cards injected by JS -->
+  </div>
+
+  <div class="footer">ESP32 · FIREBASE RTDB · 4-RELAY MODULE</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Firebase SDK (v9 compat mode — works in plain HTML) -->
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+
+<script>
+  // ── Firebase Config ──────────────────────────────────────
+  const firebaseConfig = {
+            apiKey: "AIzaSyDvbcByBltcVxU6lz4Oxgw04VAGu5RJles",
+            authDomain: "basicbulb-fc8e7.firebaseapp.com",
+            databaseURL: "https://basicbulb-fc8e7-default-rtdb.firebaseio.com",
+            projectId: "basicbulb-fc8e7",
+            storageBucket: "basicbulb-fc8e7.firebasestorage.app",
+            messagingSenderId: "92344743486",
+            appId: "1:92344743486:web:b26ffa5f2aa178d54bc36f"
+  };
+
+  const app = firebase.initializeApp(firebaseConfig);
+  const db  = firebase.database();
+
+  // ── Bulb Definitions ─────────────────────────────────────
+  const bulbs = [
+    { id: 'bulb1', name: 'BULB 1', location: 'Room 1', icon: '💡' },
+    { id: 'bulb2', name: 'BULB 2', location: 'Room 2', icon: '💡' },
+    { id: 'bulb3', name: 'BULB 3', location: 'Room 3', icon: '💡' },
+    { id: 'bulb4', name: 'BULB 4', location: 'Room 4', icon: '💡' },
+  ];
+
+  let states = { bulb1: false, bulb2: false, bulb3: false, bulb4: false };
+
+  // ── Build UI ──────────────────────────────────────────────
+  const grid = document.getElementById('bulbs-grid');
+
+  bulbs.forEach(b => {
+    const card = document.createElement('div');
+    card.className = 'bulb-card';
+    card.id = 'card-' + b.id;
+    card.onclick = () => toggleBulb(b.id);
+    card.innerHTML = `
+      <span class="bulb-icon">${b.icon}</span>
+      <div class="bulb-name">${b.name}</div>
+      <div class="bulb-location">${b.location}</div>
+      <div class="bulb-toggle">
+        <span class="spinner"></span>
+        <span class="toggle-text">OFF</span>
+      </div>`;
+    grid.appendChild(card);
+  });
+
+  // ── Firebase: Listen to ALL bulbs in real-time ────────────
+  const bulbsRef = db.ref('/bulbs');
+
+  bulbsRef.on('value', snapshot => {
+    const data = snapshot.val();
+    if (!data) return;
+
+    bulbs.forEach(b => {
+      const val = !!data[b.id];
+      states[b.id] = val;
+      updateCard(b.id, val);
+    });
+  });
+
+  // ── Toggle single bulb ────────────────────────────────────
+  function toggleBulb(id) {
+    const card = document.getElementById('card-' + id);
+    card.classList.add('loading');
+    const newState = !states[id];
+
+    db.ref('/bulbs/' + id).set(newState)
+      .then(() => {
+        showToast(`${id.replace('bulb','Bulb ')} turned ${newState ? 'ON' : 'OFF'}`);
+      })
+      .catch(err => {
+        showToast('Error: ' + err.message);
+        console.error(err);
+      })
+      .finally(() => {
+        card.classList.remove('loading');
+      });
+  }
+
+  // ── Set all bulbs at once ─────────────────────────────────
+  function setAll(state) {
+    const updates = {};
+    bulbs.forEach(b => { updates['/bulbs/' + b.id] = state; });
+
+    db.ref().update(updates)
+      .then(() => showToast(state ? 'All bulbs turned ON' : 'All bulbs turned OFF'))
+      .catch(err => showToast('Error: ' + err.message));
+  }
+
+  // ── Update card visuals ───────────────────────────────────
+  function updateCard(id, isOn) {
+    const card = document.getElementById('card-' + id);
+    const toggleText = card.querySelector('.toggle-text');
+    if (isOn) {
+      card.classList.add('on');
+      toggleText.textContent = 'ON';
+    } else {
+      card.classList.remove('on');
+      toggleText.textContent = 'OFF';
+    }
+  }
+
+  // ── Connection status ─────────────────────────────────────
+  db.ref('.info/connected').on('value', snap => {
+    const dot  = document.getElementById('status-dot');
+    const text = document.getElementById('status-text');
+    if (snap.val()) {
+      dot.classList.add('connected');
+      text.textContent = 'CONNECTED · LIVE';
+    } else {
+      dot.classList.remove('connected');
+      text.textContent = 'Reconnecting...';
+    }
+  });
+
+  // ── Toast ─────────────────────────────────────────────────
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+</script>
+</body>
+</html>
